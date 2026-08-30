@@ -1,0 +1,79 @@
+{% extends "routes/base.html" %}
+
+{% comment %}
+Analysis page: displays the answers to Question 2 (longest node by duration)
+and Question 3 (shortest duration between two airports).
+{% endcomment %}
+
+{% block title %}Longest &amp; shortest{% endblock %}
+
+{% block content %}
+
+{# ------------------------------------------------------------------ #}
+{# Question 2 - longest node based on duration.                        #}
+{# ------------------------------------------------------------------ #}
+<section class="card">
+  <h2>Question 2 &middot; Longest node based on duration</h2>
+  {% if longest %}
+    <p class="lede">
+      The airport with the greatest total duration from the root airport.
+    </p>
+    <div class="result">
+      <strong>{{ longest.airport.code }}</strong>
+      <div>{{ longest.total_duration }} min from the root</div>
+      <div class="path">
+        {% for airport in longest.path %}{% if not forloop.first %} &rarr; {% endif %}{{ airport.code }}{% endfor %}
+      </div>
+    </div>
+
+    {% if longest_edge %}
+      <h3>Longest single connection</h3>
+      <p class="path">
+        {{ longest_edge.parent.code }} &rarr; {{ longest_edge.airport.code }}
+        &middot; {{ longest_edge.duration }} min
+        ({{ longest_edge.get_position_display|lower }})
+      </p>
+    {% endif %}
+  {% else %}
+    <div class="result empty">No airports have been added yet.</div>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------------------ #}
+{# Question 3 - shortest duration between two airports.                #}
+{# ------------------------------------------------------------------ #}
+<section class="card">
+  <h2>Question 3 &middot; Shortest duration between two airports</h2>
+  <p class="lede">
+    Travels along the route connections in either direction and reports the
+    lowest total duration.
+  </p>
+
+  <form method="get">
+    <div class="grid">
+      {% for field in path_form %}
+        <div>
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+    </div>
+    <button type="submit">Find shortest route</button>
+  </form>
+
+  {% if shortest %}
+    <div class="result">
+      <strong>{{ shortest.total_duration }} min</strong>
+      <div class="path">
+        {% for airport in shortest.path %}{% if not forloop.first %} &rarr; {% endif %}{{ airport.code }}{% endfor %}
+      </div>
+      <div>{{ shortest.hops|length }} hop{{ shortest.hops|length|pluralize }}</div>
+    </div>
+  {% elif searched %}
+    <div class="result empty">
+      No connection exists between those two airports.
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

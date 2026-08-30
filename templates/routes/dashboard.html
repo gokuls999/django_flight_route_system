@@ -1,0 +1,91 @@
+{% extends "routes/base.html" %}
+
+{% comment %}
+Dashboard: the "add Airport Route" form required by the instructions, plus the
+search form that answers Question 1 (Nth left or right node).
+{% endcomment %}
+
+{% block title %}Routes &amp; Nth node{% endblock %}
+
+{% block content %}
+<div class="grid">
+
+  {# ---------------------------------------------------------------- #}
+  {# Add an airport route: airport code, position and duration.        #}
+  {# ---------------------------------------------------------------- #}
+  <section class="card">
+    <h2>Add airport route</h2>
+    <p class="lede">
+      Pick the departure airport, then the code, side and duration of the airport
+      it connects to. Leave the departure airport blank to create the root.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add-route">
+      {{ route_form.non_field_errors }}
+      {% for field in route_form %}
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      {% endfor %}
+      <button type="submit">Add route</button>
+    </form>
+  </section>
+
+  {# ---------------------------------------------------------------- #}
+  {# Question 1 - Nth left or right node.                              #}
+  {# ---------------------------------------------------------------- #}
+  <section class="card">
+    <h2>Question 1 &middot; Nth left or right node</h2>
+    <p class="lede">
+      Walks N steps down the chosen branch, starting from the selected airport.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="search-node">
+      {% for field in search_form %}
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      {% endfor %}
+      <button type="submit">Search</button>
+    </form>
+
+    {% if result %}
+      <div class="result">
+        <strong>{{ result.airport.code }}</strong>
+        <div>Total duration from the starting airport: {{ result.total_duration }} min</div>
+        <div class="path">
+          {% for airport, duration in result.path %}
+            {% if not forloop.first %} &rarr;{% if duration %} <small>{{ duration }}m</small> &rarr;{% endif %} {% endif %}{{ airport.code }}
+          {% endfor %}
+        </div>
+      </div>
+    {% elif searched %}
+      <div class="result empty">
+        No airport exists that many steps in that direction &mdash; the branch ends first.
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+{# ------------------------------------------------------------------ #}
+{# Current tree, so the reviewer can see the data behind the answers.  #}
+{# ------------------------------------------------------------------ #}
+<section class="card">
+  <h2>Current route tree</h2>
+  <p class="lede">{{ airport_count }} airport{{ airport_count|pluralize }} &middot;
+     {{ route_count }} route{{ route_count|pluralize }}</p>
+  <div class="tree">
+    {% for row in outline %}
+      <div style="padding-left: {% widthratio row.depth 1 28 %}px">
+        <span class="tag">{% if row.label %}{{ row.label }}{% else %}root{% endif %}</span>
+        <span class="code">{{ row.airport.code }}</span>
+        {% if row.duration %}<span> &middot; {{ row.duration }} min</span>{% endif %}
+      </div>
+    {% empty %}
+      <p>No airports yet. Add a root airport to begin.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% comment %}
+Shared page shell: styles, header, nav and message banner.
+Kept as one small stylesheet so the project runs with no static-file setup.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Flight Routes{% endblock %}</title>
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #5b6779;
+      --line: #dde3ec;
+      --brand: #2457d6;
+      --tint: #eef3ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+      color: var(--ink);
+      background: #f5f7fb;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    h1 { margin: 0 0 4px; font-size: 26px; }
+    h2 { font-size: 18px; margin: 0 0 12px; }
+    h3 { font-size: 15px; margin: 20px 0 8px; color: var(--muted); }
+    .lede { color: var(--muted); margin-top: 0; }
+    nav { margin: 16px 0 24px; }
+    nav a {
+      display: inline-block; padding: 7px 14px; margin-right: 8px;
+      border: 1px solid var(--line); border-radius: 999px;
+      text-decoration: none; color: var(--ink); background: #fff;
+    }
+    nav a.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: #fff; border: 1px solid var(--line);
+      border-radius: 12px; padding: 20px; margin-bottom: 20px;
+    }
+    .card p:last-child { margin-bottom: 0; }
+
+    label { display: block; margin-top: 12px; font-size: 14px; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 9px 10px; margin-top: 4px;
+      border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff;
+    }
+    button {
+      margin-top: 18px; padding: 10px 18px; border: 0; border-radius: 6px;
+      background: var(--brand); color: #fff; font: inherit; cursor: pointer;
+    }
+    .helptext { display: block; font-size: 12px; color: var(--muted); }
+    ul.errorlist { margin: 6px 0 0; padding-left: 18px; color: #b42318; font-size: 14px; }
+
+    .result { margin-top: 18px; padding: 14px; background: var(--tint); border-radius: 8px; }
+    .result.empty { background: #fdf2f2; }
+    .result strong { font-size: 18px; }
+    .path { font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+    .msg { padding: 12px 14px; background: #eaf7ee; border-radius: 8px; margin-bottom: 16px; }
+
+    .tree { font-family: ui-monospace, Consolas, monospace; font-size: 14px; line-height: 1.8; margin: 0; }
+    .tree .tag {
+      display: inline-block; min-width: 46px; font-size: 12px;
+      color: var(--muted); text-transform: uppercase;
+    }
+    .tree .code { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Flight Routes System</h1>
+  <p class="lede">Airports arranged as a binary route tree, with durations on every connection.</p>
+
+  <nav>
+    <a href="{% url 'dashboard' %}" {% if page == 'dashboard' %}class="active"{% endif %}>
+      Routes &amp; Nth node
+    </a>
+    <a href="{% url 'analysis' %}" {% if page == 'analysis' %}class="active"{% endif %}>
+      Longest &amp; shortest
+    </a>
+  </nav>
+
+  {% for message in messages %}
+    <p class="msg">{{ message }}</p>
+  {% endfor %}
+
+  {% block content %}{% endblock %}
+</body>
+</html>
