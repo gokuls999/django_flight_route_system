@@ -5,13 +5,11 @@ specification: each airport can have a `left` and a `right` connection, and ever
 connection carries a duration.
 
 ```
-                    DEL
-           left 150/   \right 250
-                BOM      MAA
-        left 120/  \right 90   \right 400
-             CCU     HYD          BLR
-     left 200/
-          COK
+        Airport A
+     left/      \right
+   150            250
+     /              \
+Airport B        Airport C
 ```
 
 ## Run locally
@@ -21,13 +19,14 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows  (source .venv/bin/activate on macOS/Linux)
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py seed_demo      # loads the tree drawn above
+python manage.py seed_demo      # loads the exact A/B/C tree from the diagram above
 python manage.py runserver
 ```
 
 Open <http://127.0.0.1:8000/>.
 
-Run the tests with `python manage.py test` (15 tests covering all three questions).
+Run the tests with `python manage.py test` (22 tests covering all three
+questions, the add-route form's validation, and the remove-airport action).
 
 ## Where each requirement is answered
 
@@ -36,21 +35,35 @@ Run the tests with `python manage.py test` (15 tests covering all three question
 | Django models | [routes/models.py](routes/models.py) |
 | Form to add an Airport Route (airport code, position, duration) | `AirportRouteForm` in [routes/forms.py](routes/forms.py) |
 | Q1 — Nth left or right node (+ search form) | `nth_node()` in [routes/services.py](routes/services.py), `NodeSearchForm`, dashboard page |
-| Q2 — Longest node based on duration | `longest_node()` in [routes/services.py](routes/services.py), analysis page |
+| Q2 — Longest node based on duration (+ search form) | `longest_node()` in [routes/services.py](routes/services.py), `LongestPathForm`, analysis page |
 | Q3 — Shortest node between two airports | `shortest_path()` in [routes/services.py](routes/services.py), analysis page |
 
 ## Demo walkthrough
 
-After `seed_demo`, these are the expected results:
+After `seed_demo`, the tree has exactly the three airports from the specification
+diagram: `A` (root), `A → B` left at 150 min, `A → C` right at 250 min.
 
-1. **Q1** — Dashboard → starting airport `DEL`, direction `Left`, N = `3`
-   → **COK**, 470 min (`DEL → BOM → CCU → COK`).
-   N = `4` correctly reports that the branch ends first.
-2. **Q2** — Analysis page → **BLR**, 650 min from the root (`DEL → MAA → BLR`).
-   Note this is *not* the deepest node — `COK` is 4 levels down but only 470 min.
-   The longest single connection (`MAA → BLR`, 400 min) is shown underneath.
-3. **Q3** — Analysis page → From `COK`, To `BLR`
-   → **1120 min**, `COK → CCU → BOM → DEL → MAA → BLR` (5 hops).
+1. **Q1** — Dashboard → starting airport `A`, direction `Left`, N = `1`
+   → **B**, 150 min. N = `2` correctly reports that the branch ends there.
+2. **Q2** — Analysis page → **C**, 250 min from the root (`A → C`), since 250 > 150.
+3. **Q3** — Analysis page → From `B`, To `C`
+   → **400 min**, `B → A → C` (2 hops) — the path goes up to the common
+   airport `A` and back down, which is the case that makes a real shortest-path
+   search necessary instead of just picking a direct edge.
+
+To see multi-level behaviour (N > 1, a path through several intermediate
+airports), add a couple more routes from the dashboard — e.g. attach a `D`
+under `B`, then search `A`, Left, N = `2`.
+
+Question 2's "From" defaults to the root but can be pointed at any airport to
+search only the subtree below it; its optional "To" isn't part of the
+algorithm (there's nothing to search for once both ends are fixed - it just
+looks the duration up), but is offered so the form has the same shape as
+Question 3.
+
+An airport can be removed (with everything connected below it) from the
+"Remove an airport" toggle at the bottom of the dashboard, for undoing
+test data without touching the database directly.
 
 Data can also be managed at `/admin/` after `python manage.py createsuperuser`.
 

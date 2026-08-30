@@ -24,11 +24,12 @@ maps one-to-one onto the "add Airport Route" form the specification asks for.
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 
-# IATA-style codes: 3-10 alphanumerics. Kept permissive so the demo data and
-# any codes the reviewer types are both accepted.
+# The specification's own diagram labels airports "A", "B", "C" rather than
+# using real IATA codes, so single-character codes are allowed alongside
+# longer ones like "DEL".
 code_validator = RegexValidator(
-    r"^[A-Za-z0-9]{3,10}$",
-    "Use 3-10 letters or numbers (e.g. DEL).",
+    r"^[A-Za-z0-9]{1,10}$",
+    "Use 1-10 letters or numbers (e.g. A or DEL).",
 )
 
 
@@ -42,15 +43,6 @@ class Airport(models.Model):
 
     def __str__(self):
         return self.code
-
-    @property
-    def inbound(self):
-        """The AirportRoute that attaches this airport to its parent, or None if it is the root."""
-        return getattr(self, "parent_link", None)
-
-    @property
-    def is_root(self):
-        return self.inbound is None
 
 
 class Position(models.TextChoices):

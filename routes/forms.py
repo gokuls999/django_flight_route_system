@@ -22,24 +22,26 @@ class AirportRouteForm(forms.Form):
     parent = forms.ModelChoiceField(
         queryset=Airport.objects.all(),
         required=False,
-        label="Departure airport (parent)",
-        empty_label="- none: add as the root airport -",
+        label="Connect the new airport to",
+        help_text="Leave blank only for the very first airport.",
+        empty_label="– none: this is the first airport –",
     )
     airport_code = forms.CharField(
         max_length=10,
-        label="Airport code",
+        label="New airport's code",
         validators=[code_validator],
-        widget=forms.TextInput(attrs={"placeholder": "e.g. DEL"}),
+        widget=forms.TextInput(attrs={"placeholder": "e.g. D"}),
     )
     position = forms.ChoiceField(
         choices=Position.choices,
         required=False,
-        label="Position",
+        label="Which side does it connect on?",
+        help_text="One Left and one Right connection per airport.",
     )
     duration = forms.IntegerField(
         min_value=1,
         required=False,
-        label="Duration (minutes)",
+        label="Flight duration (minutes)",
         widget=forms.NumberInput(attrs={"min": 1, "placeholder": "e.g. 150"}),
     )
 
@@ -112,6 +114,17 @@ class AirportRouteForm(forms.Form):
         return airport, route
 
 
+class RemoveAirportForm(forms.Form):
+    """Deletes an airport and everything connected below it, for undoing test data."""
+
+    airport = forms.ModelChoiceField(
+        queryset=Airport.objects.all(),
+        empty_label="Select an airport to remove",
+        label="Remove an airport",
+        help_text="Deletes it and everything connected below it.",
+    )
+
+
 class NodeSearchForm(forms.Form):
     """Question 1: pick an airport, a direction, and how many steps to walk."""
 
@@ -126,6 +139,34 @@ class NodeSearchForm(forms.Form):
         initial=1,
         label="N (number of steps)",
         widget=forms.NumberInput(attrs={"min": 1}),
+    )
+
+
+class LongestPathForm(forms.Form):
+    """
+    Question 2: find the longest path from a starting airport.
+
+    ``end`` is optional and not part of what the algorithm needs - "longest
+    node" finds its own answer, it doesn't measure between two chosen points
+    like Question 3 does. It's offered anyway, purely so this form has the
+    same From/To shape as Question 3: leave it blank to auto-find the
+    longest path, or pick a specific airport to check the duration to just
+    that one instead.
+    """
+
+    start = forms.ModelChoiceField(
+        queryset=Airport.objects.all(),
+        required=False,
+        label="From",
+        empty_label="Root airport (default)",
+        help_text="Optional: search only below this airport.",
+    )
+    end = forms.ModelChoiceField(
+        queryset=Airport.objects.all(),
+        required=False,
+        label="To",
+        empty_label="– any airport: auto-find the longest –",
+        help_text="Optional: check one airport's duration directly.",
     )
 
 

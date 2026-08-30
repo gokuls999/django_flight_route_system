@@ -26,7 +26,7 @@ Kept as one small stylesheet so the project runs with no static-file setup.
       padding: 32px 20px 64px;
     }
     h1 { margin: 0 0 4px; font-size: 26px; }
-    h2 { font-size: 18px; margin: 0 0 12px; }
+    h2 { font-size: 18px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
     h3 { font-size: 15px; margin: 20px 0 8px; color: var(--muted); }
     .lede { color: var(--muted); margin-top: 0; }
     nav { margin: 16px 0 24px; }
@@ -56,6 +56,10 @@ Kept as one small stylesheet so the project runs with no static-file setup.
       background: var(--brand); color: #fff; font: inherit; cursor: pointer;
     }
     .helptext { display: block; font-size: 12px; color: var(--muted); }
+    .icon { display: inline-block; vertical-align: -3px; flex-shrink: 0; }
+    .icon-header { width: 26px; height: 26px; color: var(--brand); margin-right: 6px; vertical-align: -5px; }
+    .icon-hop { width: 14px; height: 14px; color: var(--muted); margin: 0 2px; }
+    .icon-heading { width: 19px; height: 19px; color: var(--brand); vertical-align: 0; margin: 0; }
     ul.errorlist { margin: 6px 0 0; padding-left: 18px; color: #b42318; font-size: 14px; }
 
     .result { margin-top: 18px; padding: 14px; background: var(--tint); border-radius: 8px; }
@@ -64,17 +68,36 @@ Kept as one small stylesheet so the project runs with no static-file setup.
     .path { font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
     .msg { padding: 12px 14px; background: #eaf7ee; border-radius: 8px; margin-bottom: 16px; }
 
-    .tree { font-family: ui-monospace, Consolas, monospace; font-size: 14px; line-height: 1.8; margin: 0; }
-    .tree .tag {
-      display: inline-block; min-width: 46px; font-size: 12px;
-      color: var(--muted); text-transform: uppercase;
+    /* ---- Route tree diagram: server-rendered SVG, just needs a scroll box ---- */
+    .tree-diagram { display: flex; justify-content: center; overflow-x: auto; padding: 6px 0; }
+    .empty-tree { color: var(--muted); }
+
+    /* ---- Route chip: A -> 150 min -> B, styled like a search result ---- */
+    .route-chip { display: flex; align-items: center; flex-wrap: wrap; gap: 0; margin-top: 14px; }
+    .route-chip .stop {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 40px; height: 40px; padding: 0 10px; border-radius: 999px;
+      background: var(--brand); color: #fff; font-weight: 700; font-family: ui-monospace, Consolas, monospace;
     }
-    .tree .code { font-weight: 600; }
+    .route-chip .hop {
+      display: flex; align-items: center; gap: 6px; padding: 0 10px;
+      font-size: 13px; color: var(--muted); white-space: nowrap;
+    }
+    .route-chip .hop::before, .route-chip .hop::after { content: ""; height: 1px; width: 18px; background: var(--line); }
+    .route-total { margin-top: 10px; font-size: 15px; }
+    .route-total strong { font-size: 20px; color: var(--brand); }
   </style>
 </head>
 <body>
-  <h1>Flight Routes System</h1>
-  <p class="lede">Airports arranged as a binary route tree, with durations on every connection.</p>
+  <h1>
+    <svg class="icon icon-header" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="22" y1="2" x2="11" y2="13"></line>
+      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+    </svg>
+    Flight Routes System
+  </h1>
+  <p class="lede">A network of connected airports, with a travel duration on every route.</p>
 
   <nav>
     <a href="{% url 'dashboard' %}" {% if page == 'dashboard' %}class="active"{% endif %}>

@@ -16,7 +16,7 @@ from django.urls import reverse
 
 from .forms import AirportRouteForm
 from .models import Airport, AirportRoute, Position
-from .services import longest_node, nth_node, shortest_path
+from .services import RouteTree, longest_node, nth_node, render_tree_diagram, shortest_path
 
 
 class TreeTestCase(TestCase):
@@ -150,6 +150,58 @@ class AirportRouteFormTests(TreeTestCase):
     def test_rejects_a_second_root(self):
         form = AirportRouteForm({"airport_code": "GOI"})
         self.assertFalse(form.is_valid())
+
+
+class SubtreeRemovalTests(TreeTestCase):
+    """Removing an airport takes its whole branch with it, not just that node."""
+
+    def test_subtree_pks_includes_all_descendants(self):
+        pks = RouteTree().subtree_pks(self.airports["BOM"].pk)
+        pk_to_code = {airport.pk: code for code, airport in self.airports.items()}
+        self.assertEqual({pk_to_code[pk] for pk in pks}, {"BOM", "CCU", "HYD", "COK"})
+
+    def test_removing_an_airport_deletes_its_whole_branch(self):
+        response = self.client.post(
+            reverse("dashboard"),
+            {"action": "remove-airport", "airport": self.airports["BOM"].pk},
+        )
+        self.assertEqual(response.status_code, 302)
+        remaining = set(Airport.objects.values_list("code", flat=True))
+        self.assertEqual(remaining, {"DEL", "MAA", "BLR"})
+
+
+class LongestPathFormTests(TreeTestCase):
+    """Question 2's optional "To" looks up one airport instead of searching for the max."""
+
+    def test_default_search_finds_the_longest_node(self):
+        response = self.client.get(reverse("analysis"))
+        self.assertEqual(response.context["longest"]["airport"].code, "BLR")
+        self.assertFalse(response.context["longest_is_specific"])
+
+    def test_explicit_to_looks_up_that_airport_instead(self):
+        response = self.client.get(reverse("analysis"), {"end": self.airports["HYD"].pk})
+        self.assertTrue(response.context["longest_is_specific"])
+        self.assertEqual(response.context["longest"]["airport"].code, "HYD")
+        self.assertEqual(response.context["longest"]["total_duration"], 150 + 90)
+
+    def test_from_scopes_the_search_to_a_subtree(self):
+        response = self.client.get(reverse("analysis"), {"start": self.airports["MAA"].pk})
+        self.assertEqual(response.context["longest"]["airport"].code, "BLR")
+        self.assertEqual(response.context["longest"]["total_duration"], 400)
+
+
+class TreeDiagramTests(TreeTestCase):
+    """The SVG diagram renders every airport, and degrades gracefully when empty."""
+
+    def test_diagram_includes_every_airport_code(self):
+        svg = render_tree_diagram()
+        for code in self.airports:
+            self.assertIn(f">{code}<", svg)
+
+    def test_empty_tree_shows_a_message_not_a_crash(self):
+        AirportRoute.objects.all().delete()
+        Airport.objects.all().delete()
+        self.assertIn("No airports yet", render_tree_diagram())
 
 
 class ViewTests(TreeTestCase):

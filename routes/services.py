@@ -13,6 +13,8 @@ front, each traversal is O(V + E) in memory and O(1) in database round-trips.
 import heapq
 from collections import defaultdict
 
+from django.utils.html import escape
+
 from .models import Airport, AirportRoute, Position
 
 
@@ -74,6 +76,24 @@ class RouteTree:
         child_pk, duration = edge
         return self.airports[child_pk], duration
 
+    def subtree_pks(self, airport_pk):
+        """
+        Every airport pk in the subtree rooted at ``airport_pk`` (itself included).
+
+        Used to remove an airport cleanly: deleting only the airport itself
+        would leave its children without a parent, breaking the "always one
+        connected tree" guarantee, so removal takes the whole branch below it.
+        """
+        pks = [airport_pk]
+        queue = [airport_pk]
+        while queue:
+            current = queue.pop()
+            for edge in self.children.get(current, {}).values():
+                child_pk, _duration = edge
+                pks.append(child_pk)
+                queue.append(child_pk)
+        return pks
+
 
 # --------------------------------------------------------------------------
 # Question 1 - Find the Nth Left or Right Node in an Airport Route
@@ -119,29 +139,36 @@ def nth_node(airport, position, n, tree=None):
 # --------------------------------------------------------------------------
 
 
-def longest_node(tree=None):
+def longest_node(tree=None, start=None):
     """
-    Find the airport whose total duration from the root is the largest.
+    Find the airport whose total duration from ``start`` is the largest.
 
     This is the "longest path" through the tree measured in minutes rather than
     in number of hops.  Implemented as an *iterative* depth-first search - a
     recursive version would risk a ``RecursionError`` on a deep, unbalanced
     tree, and the machine test asks for optimised solutions.
 
+    Parameters
+    ----------
+    start : Airport, optional
+        Search only the subtree below this airport, instead of the whole
+        network from its actual root - lets this question be explored from
+        any point, the same way Q1 and Q3 already take a chosen airport.
+
     Returns
     -------
     dict | None
         ``{"airport", "total_duration", "path"}`` for the furthest airport, or
-        ``None`` when the tree is empty.  Runs in O(V).
+        ``None`` when there is nothing to search. Runs in O(V).
     """
     tree = tree or RouteTree()
-    roots = tree.roots()
-    if not roots:
+    starts = [start] if start is not None else tree.roots()
+    if not starts:
         return None
 
     best = None
     # Stack entries: (airport_pk, total_duration_so_far, path_of_pks)
-    stack = [(root.pk, 0, [root.pk]) for root in roots]
+    stack = [(s.pk, 0, [s.pk]) for s in starts]
 
     while stack:
         airport_pk, total, path = stack.pop()
@@ -187,13 +214,16 @@ def shortest_path(source, destination, tree=None):
     Returns
     -------
     dict | None
-        ``{"total_duration", "path", "hops"}`` where ``path`` is the list of
-        airports from source to destination, or ``None`` if unreachable.
+        ``{"total_duration", "path", "steps", "hops"}`` - ``path`` is the list
+        of airports from source to destination; ``steps`` pairs each airport
+        with its duration from the previous stop (``None`` for the first),
+        the shape templates iterate over; ``hops`` is just the raw duration
+        list. ``None`` if unreachable.
     """
     tree = tree or RouteTree()
 
     if source.pk == destination.pk:
-        return {"total_duration": 0, "path": [source], "hops": []}
+        return {"total_duration": 0, "path": [source], "steps": [(source, None)], "hops": []}
 
     # Build an undirected adjacency list: a flight can be taken either way.
     adjacency = defaultdict(list)
@@ -241,9 +271,13 @@ def _rebuild_path(tree, previous, source_pk, destination_pk, total_duration):
 
     pks.reverse()
     hops.reverse()
+    path = [tree.airports[pk] for pk in pks]
     return {
         "total_duration": total_duration,
-        "path": [tree.airports[pk] for pk in pks],
+        "path": path,
+        # (airport, duration-from-previous-stop) pairs - convenient for templates,
+        # matching the shape nth_node() already returns.
+        "steps": list(zip(path, [None] + hops)),
         "hops": hops,
     }
 
@@ -253,38 +287,124 @@ def _rebuild_path(tree, previous, source_pk, destination_pk, total_duration):
 # --------------------------------------------------------------------------
 
 
-def tree_outline(tree=None):
+# Grid spacing for the tree diagram, in SVG user units (== pixels here).
+#
+# A parent's two duration badges sit at the midpoint of each edge, and in the
+# tightest case (two adjacent leaf children) those midpoints end up exactly
+# _SPACING_X / 2 apart - so that has to clear the badge's own width
+# (_LABEL_W) with room to spare, or the two badges overlap regardless of how
+# many airports are in the tree.
+_NODE_W, _NODE_H = 64, 40
+_LABEL_W = 60
+_SPACING_X, _SPACING_Y = 190, 110
+_MARGIN = 50
+
+
+def render_tree_diagram(tree=None):
     """
-    Render the tree as indented rows for the template, e.g.::
+    Render the route network as an actual SVG tree diagram: a box per
+    airport, a line per connection, laid out the same way as the
+    specification's own diagram (root at top, branches going down-left and
+    down-right).
 
-        A
-          left  150 min  B
-          right 250 min  C
-
-    Returns a list of ``{"depth", "label", "airport", "duration"}`` dicts.
+    Coordinates are computed here in Python rather than left to CSS, so the
+    layout is exact and doesn't depend on browser quirks: every leaf airport
+    gets its own column (left to right, in tree order), and every parent is
+    centred above the average position of its children - the standard
+    approach for drawing a binary tree.
     """
     tree = tree or RouteTree()
-    rows = []
+    roots = tree.roots()
+    if not roots:
+        return '<p class="empty-tree">No airports yet. Add the root airport below to begin.</p>'
 
-    # Iterative pre-order walk so left is always listed above right.
-    stack = [(root.pk, 0, None, None) for root in reversed(tree.roots())]
-    while stack:
-        airport_pk, depth, label, duration = stack.pop()
-        rows.append(
-            {
-                "depth": depth,
-                "label": label,
-                "airport": tree.airports[airport_pk],
-                "duration": duration,
-            }
-        )
+    # -- 1. Assign each airport a (column, depth) grid position ----------
+    positions = {}
+    next_column = [0]
+
+    def place(airport_pk, depth):
         edges = tree.children.get(airport_pk, {})
-        for position in (Position.RIGHT, Position.LEFT):  # reversed: stack pops LIFO
-            edge = edges.get(position)
-            if edge:
-                child_pk, child_duration = edge
-                stack.append(
-                    (child_pk, depth + 1, Position(position).label, child_duration)
-                )
+        left = edges.get(Position.LEFT)
+        right = edges.get(Position.RIGHT)
+        child_columns = []
+        if left:
+            child_columns.append(place(left[0], depth + 1))
+        if right:
+            child_columns.append(place(right[0], depth + 1))
+        if child_columns:
+            column = sum(child_columns) / len(child_columns)
+        else:
+            column = next_column[0]
+            next_column[0] += 1
+        positions[airport_pk] = (column, depth)
+        return column
 
-    return rows
+    for root in roots:
+        place(root.pk, 0)
+        next_column[0] += 1  # leave a gap if the data ever has more than one root
+
+    max_column = max(column for column, _ in positions.values())
+    max_depth = max(depth for _, depth in positions.values())
+
+    def pixel(airport_pk):
+        column, depth = positions[airport_pk]
+        return _MARGIN + column * _SPACING_X, _MARGIN + depth * _SPACING_Y
+
+    width = _MARGIN * 2 + max_column * _SPACING_X + _NODE_W
+    height = _MARGIN * 2 + max_depth * _SPACING_Y + _NODE_H
+
+    # -- 2. Draw a line + duration label for every connection ------------
+    root_pks = {root.pk for root in roots}
+    svg_parts = []
+    for parent_pk in positions:
+        for position in (Position.LEFT, Position.RIGHT):
+            edge = tree.children.get(parent_pk, {}).get(position)
+            if not edge:
+                continue
+            child_pk, duration = edge
+            px, py = pixel(parent_pk)
+            cx, cy = pixel(child_pk)
+            mid_x, mid_y = (px + cx) / 2, (py + cy) / 2
+            svg_parts.append(
+                f'<line x1="{px}" y1="{py}" x2="{cx}" y2="{cy}" '
+                'stroke="#c3cde0" stroke-width="2" />'
+            )
+            svg_parts.append(
+                f'<rect x="{mid_x - _LABEL_W / 2}" y="{mid_y - 12}" '
+                f'width="{_LABEL_W}" height="22" rx="6" fill="#eef3ff" stroke="#c3cde0" />'
+            )
+            svg_parts.append(
+                f'<text x="{mid_x}" y="{mid_y + 4}" text-anchor="middle" font-size="11" '
+                'font-family="ui-monospace,Consolas,monospace" fill="#2457d6">'
+                f"{Position(position).label[0]} &#183; {duration}m</text>"
+            )
+
+    # -- 3. Draw a box + code label for every airport ---------------------
+    for airport_pk in positions:
+        airport = tree.airports[airport_pk]
+        px, py = pixel(airport_pk)
+        is_root = airport_pk in root_pks
+        border = "#2457d6" if is_root else "#94a3b8"
+        svg_parts.append(
+            f'<rect x="{px - _NODE_W / 2}" y="{py - _NODE_H / 2}" '
+            f'width="{_NODE_W}" height="{_NODE_H}" rx="10" '
+            f'fill="#ffffff" stroke="{border}" stroke-width="2" />'
+        )
+        svg_parts.append(
+            f'<text x="{px}" y="{py + 5}" text-anchor="middle" font-size="15" '
+            'font-weight="700" font-family="ui-monospace,Consolas,monospace" '
+            f'fill="#172033">{escape(airport.code)}</text>'
+        )
+        if is_root:
+            svg_parts.append(
+                f'<text x="{px}" y="{py - _NODE_H / 2 - 8}" text-anchor="middle" '
+                'font-size="10" font-weight="600" fill="#2457d6">ROOT</text>'
+            )
+
+    svg = (
+        f'<svg viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+        'xmlns="http://www.w3.org/2000/svg" role="img" '
+        'aria-label="Airport route tree diagram">' + "".join(svg_parts) + "</svg>"
+    )
+    return f'<div class="tree-diagram">{svg}</div>'
+

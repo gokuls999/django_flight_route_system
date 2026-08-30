@@ -1,17 +1,9 @@
 """
-Creates a small demo tree so the three questions can be checked immediately.
+Creates the exact demo tree shown in the specification diagram:
 
-The shape starts with the exact example from the specification (A with a left
-child at 150 and a right child at 250) and extends it two levels deeper so the
-"Nth node", "longest" and "shortest between two airports" answers are non-trivial:
-
-                    DEL
-           left 150/   \\right 250
-                BOM      MAA
-        left 120/  \\right 90   \\right 400
-             CCU     HYD          BLR
-     left 200/
-          COK
+                    Airport A
+           left 150 km/   \\right 250 km
+              Airport B      Airport C
 """
 
 from django.core.management.base import BaseCommand
@@ -21,17 +13,13 @@ from routes.models import Airport, AirportRoute, Position
 
 # (parent code, child code, position, duration in minutes)
 DEMO_ROUTES = [
-    ("DEL", "BOM", Position.LEFT, 150),
-    ("DEL", "MAA", Position.RIGHT, 250),
-    ("BOM", "CCU", Position.LEFT, 120),
-    ("BOM", "HYD", Position.RIGHT, 90),
-    ("MAA", "BLR", Position.RIGHT, 400),
-    ("CCU", "COK", Position.LEFT, 200),
+    ("A", "B", Position.LEFT, 150),
+    ("A", "C", Position.RIGHT, 250),
 ]
 
 
 class Command(BaseCommand):
-    help = "Reset the database to a small, repeatable demo route tree."
+    help = "Reset the database to the demo route tree from the specification (A, B, C)."
 
     @transaction.atomic
     def handle(self, *args, **options):

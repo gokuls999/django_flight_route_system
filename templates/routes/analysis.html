@@ -13,17 +13,37 @@ and Question 3 (shortest duration between two airports).
 {# Question 2 - longest node based on duration.                        #}
 {# ------------------------------------------------------------------ #}
 <section class="card">
-  <h2>Question 2 &middot; Longest node based on duration</h2>
-  {% if longest %}
-    <p class="lede">
-      The airport with the greatest total duration from the root airport.
-    </p>
-    <div class="result">
-      <strong>{{ longest.airport.code }}</strong>
-      <div>{{ longest.total_duration }} min from the root</div>
-      <div class="path">
-        {% for airport in longest.path %}{% if not forloop.first %} &rarr; {% endif %}{{ airport.code }}{% endfor %}
+  <h2>{% include "routes/_icon_trend.html" %}Question 2 &middot; Longest node</h2>
+  <p class="lede">Leave <strong>To</strong> blank to auto-find the longest path.</p>
+  <form method="get">
+    <div class="grid">
+      <div>
+        <label for="{{ longest_form.start.id_for_label }}">{{ longest_form.start.label }}</label>
+        {{ longest_form.start }}
+        <span class="helptext">{{ longest_form.start.help_text }}</span>
       </div>
+      <div>
+        <label for="{{ longest_form.end.id_for_label }}">{{ longest_form.end.label }}</label>
+        {{ longest_form.end }}
+        <span class="helptext">{{ longest_form.end.help_text }}</span>
+      </div>
+    </div>
+    <button type="submit">Find longest path</button>
+  </form>
+
+  {% if longest %}
+    <div class="result">
+      <div class="route-chip">
+        {% for airport in longest.path %}
+          {% if not forloop.first %}<span class="hop">{% include "routes/_hop_icon.html" %}</span>{% endif %}
+          <span class="stop">{{ airport.code }}</span>
+        {% endfor %}
+      </div>
+      {% if longest_is_specific %}
+        <div class="route-total">Route to <strong>{{ longest.airport.code }}</strong> &middot; {{ longest.total_duration }} min from {{ longest.path.0.code }}</div>
+      {% else %}
+        <div class="route-total">Furthest airport <strong>{{ longest.airport.code }}</strong> &middot; {{ longest.total_duration }} min from {{ longest.path.0.code }}</div>
+      {% endif %}
     </div>
 
     {% if longest_edge %}
@@ -34,6 +54,15 @@ and Question 3 (shortest duration between two airports).
         ({{ longest_edge.get_position_display|lower }})
       </p>
     {% endif %}
+
+    {% if not longest_is_specific and longest.path|length <= 2 %}
+      <p class="helptext" style="margin-top:14px;">
+        Only one level deep so far &mdash; connect another airport to
+        <strong>{{ longest.airport.code }}</strong> to see a multi-hop route win instead.
+      </p>
+    {% endif %}
+  {% elif longest_is_specific %}
+    <div class="result empty">{{ longest_form.end.value|default_if_none:"That airport" }} isn't connected to the chosen starting airport.</div>
   {% else %}
     <div class="result empty">No airports have been added yet.</div>
   {% endif %}
@@ -43,12 +72,7 @@ and Question 3 (shortest duration between two airports).
 {# Question 3 - shortest duration between two airports.                #}
 {# ------------------------------------------------------------------ #}
 <section class="card">
-  <h2>Question 3 &middot; Shortest duration between two airports</h2>
-  <p class="lede">
-    Travels along the route connections in either direction and reports the
-    lowest total duration.
-  </p>
-
+  <h2>{% include "routes/_icon_zap.html" %}Question 3 &middot; Shortest duration</h2>
   <form method="get">
     <div class="grid">
       {% for field in path_form %}
@@ -64,11 +88,13 @@ and Question 3 (shortest duration between two airports).
 
   {% if shortest %}
     <div class="result">
-      <strong>{{ shortest.total_duration }} min</strong>
-      <div class="path">
-        {% for airport in shortest.path %}{% if not forloop.first %} &rarr; {% endif %}{{ airport.code }}{% endfor %}
+      <div class="route-chip">
+        {% for airport, duration in shortest.steps %}
+          {% if not forloop.first %}<span class="hop">{% include "routes/_hop_icon.html" %} {{ duration }} min</span>{% endif %}
+          <span class="stop">{{ airport.code }}</span>
+        {% endfor %}
       </div>
-      <div>{{ shortest.hops|length }} hop{{ shortest.hops|length|pluralize }}</div>
+      <div class="route-total"><strong>{{ shortest.total_duration }} min</strong> total &middot; {{ shortest.hops|length }} hop{{ shortest.hops|length|pluralize }}</div>
     </div>
   {% elif searched %}
     <div class="result empty">
