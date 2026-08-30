@@ -12,6 +12,12 @@ connection carries a duration.
 Airport B        Airport C
 ```
 
+## Requirements
+
+Python 3.10+ (developed on 3.13). No JavaScript build step, no external
+services — everything runs from `manage.py` with the packages in
+`requirements.txt` (Django only).
+
 ## Run locally
 
 ```bash
@@ -28,6 +34,24 @@ Open <http://127.0.0.1:8000/>.
 Run the tests with `python manage.py test` (22 tests covering all three
 questions, the add-route form's validation, and the remove-airport action).
 
+## Project structure
+
+```
+routes/
+  models.py                    Airport, AirportRoute - the binary tree
+  forms.py                     every form (add route, Q1/Q2/Q3 search, remove)
+  services.py                  the three algorithms + the SVG diagram renderer
+  views.py                     dashboard() and analysis() - the only two pages
+  tests.py                     22 tests
+  management/commands/
+    seed_demo.py                loads the A/B/C demo data
+templates/routes/
+  base.html                    shared page shell (styles, header, nav)
+  dashboard.html                add-route form, Q1 search, route diagram
+  analysis.html                 Q2 and Q3 search + results
+  _icon_*.html, _hop_icon.html  small inline-SVG icon partials
+```
+
 ## Where each requirement is answered
 
 | Requirement | Location |
@@ -37,6 +61,14 @@ questions, the add-route form's validation, and the remove-airport action).
 | Q1 — Nth left or right node (+ search form) | `nth_node()` in [routes/services.py](routes/services.py), `NodeSearchForm`, dashboard page |
 | Q2 — Longest node based on duration (+ search form) | `longest_node()` in [routes/services.py](routes/services.py), `LongestPathForm`, analysis page |
 | Q3 — Shortest node between two airports | `shortest_path()` in [routes/services.py](routes/services.py), analysis page |
+
+Two extras beyond the spec, added while testing the app rather than requested
+by it - both explained under [Demo walkthrough](#demo-walkthrough) below:
+
+| Extra | Location |
+| --- | --- |
+| Route network diagram (SVG, redraws on every change) | `render_tree_diagram()` in [routes/services.py](routes/services.py) |
+| Remove an airport (+ everything below it) | `RemoveAirportForm` in [routes/forms.py](routes/forms.py), dashboard page |
 
 ## Demo walkthrough
 
